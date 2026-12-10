@@ -1,0 +1,3 @@
+Place your licensed MP3 soundtrack in this folder and name it exactly:
+music.mp3
+The employee Wrapped player will show a Music on/off control.

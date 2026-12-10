@@ -105,3 +105,12 @@ Employee name and role, membership sales, personal-training sales, referral coun
 - Never use the Supabase service-role/secret key in this app, GitHub, or Vercel frontend environment variables.
 - Keep the `admin_users` table restricted to trusted admin accounts.
 - Public Wrapped pages are intentionally readable by anyone with the link once published. Do not put private HR notes, compensation details, or sensitive personal information in public slide content.
+
+
+## Multi-location, Personal Training, and music updates
+
+After deploying this version, run the full `supabase/schema.sql` in the Supabase SQL Editor. It adds `wrapped_type` and `music_url` to existing employee records and creates the public-read `wrapped-music` Storage bucket. Existing `Little Italy` records are displayed as `Fit Little Italy`; no employee data is deleted.
+
+The dashboard location selector includes **Fit Little Italy**, **Fit East Village**, and **Fit Mission Beach**. Fit Group Ex is intentionally not included.
+
+Music uploads require the `wrapped-music` bucket and its policies from `schema.sql`. Uploaded audio is public-read so employee Wrapped links can play it without signing in; only authenticated Fit Wrapped admins can upload.

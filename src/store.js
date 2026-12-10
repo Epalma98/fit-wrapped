@@ -13,13 +13,13 @@ function localRead() {
 function localWrite(rows) { localStorage.setItem(LOCAL_KEY, JSON.stringify(rows)); }
 
 export async function listEmployees() {
-  if (!hasSupabase) return localRead().sort((a,b) => a.name.localeCompare(b.name));
+  if (!hasSupabase) return localRead().map(x=>({...x, location:x.location==='Little Italy'||!x.location?'Fit Little Italy':x.location})).sort((a,b) => a.name.localeCompare(b.name));
   const { data, error } = await supabase.from('employees').select('*').order('created_at', {ascending:false});
   if (error) throw error;
   return data.map(fromRow);
 }
 export async function getPublishedEmployee(slug) {
-  if (!hasSupabase) return localRead().find(x => x.slug === slug && x.status === 'published') || null;
+  if (!hasSupabase) { const found=localRead().find(x => x.slug === slug && x.status === 'published'); return found ? {...found,location:found.location==='Little Italy'||!found.location?'Fit Little Italy':found.location} : null; }
   const { data, error } = await supabase.from('employees').select('*').eq('slug', slug).eq('status','published').maybeSingle();
   if (error) throw error;
   return data ? fromRow(data) : null;
@@ -52,11 +52,11 @@ function makeSlug(name) {
 }
 function toRow(x) {
   return {name:x.name, role:x.role, year:x.year, location:x.location, status:x.status, slug:x.slug,
-    membership:x.membership, pt:x.pt, referrals:x.referrals, booking_rate:x.bookingRate, standout:x.standout, slides:x.slides};
+    membership:x.membership, pt:x.pt, referrals:x.referrals, booking_rate:x.bookingRate, standout:x.standout, slides:x.slides, wrapped_type:x.wrappedType || 'employee', music_url:x.musicUrl || null};
 }
 function fromRow(x) {
-  return {id:x.id, name:x.name, role:x.role, year:x.year, location:x.location, status:x.status, slug:x.slug,
+  return {id:x.id, name:x.name, role:x.role, year:x.year, location:x.location==='Little Italy'||!x.location?'Fit Little Italy':x.location, status:x.status, slug:x.slug,
     membership:x.membership || {total:0,percentile:'',details:[]}, pt:x.pt || {total:0,percentile:'',details:[]},
-    referrals:x.referrals || {total:0,percentile:'',details:[]}, bookingRate:x.booking_rate || x.bookingRate || {total:0,details:[]}, standout:x.standout || {headline:'',story:''}, slides:x.slides || null};
+    referrals:x.referrals || {total:0,percentile:'',details:[]}, bookingRate:x.booking_rate || x.bookingRate || {total:0,details:[]}, standout:x.standout || {headline:'',story:''}, slides:x.slides || null, wrappedType:x.wrapped_type || 'employee', musicUrl:x.music_url || null};
 }
 export { emptyEmployee };

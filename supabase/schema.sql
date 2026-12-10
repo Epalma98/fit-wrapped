@@ -14,7 +14,7 @@ create table if not exists public.employees (
   name text not null,
   role text not null default '',
   year integer not null default 2026,
-  location text not null default 'Little Italy',
+  location text not null default 'Fit Little Italy',
   status text not null default 'draft' check (status in ('draft','published')),
   slug text not null unique,
   membership jsonb not null default '{"total":0,"percentile":"","details":[]}'::jsonb,
@@ -72,3 +72,23 @@ for each row execute function public.set_updated_at();
 -- Additional employee Wrapped fields
 alter table public.employees add column if not exists booking_rate jsonb not null default '{"total":0,"details":[]}'::jsonb;
 alter table public.employees add column if not exists slides jsonb;
+
+
+-- Multi-location and Personal Training support (safe to run on an existing project)
+alter table public.employees add column if not exists wrapped_type text not null default 'employee';
+alter table public.employees add column if not exists music_url text;
+
+-- Store uploaded Wrapped audio in a public-read bucket; only admins can upload.
+insert into storage.buckets (id, name, public)
+values ('wrapped-music', 'wrapped-music', true)
+on conflict (id) do update set public = true;
+
+drop policy if exists "Public can listen to wrapped music" on storage.objects;
+create policy "Public can listen to wrapped music"
+on storage.objects for select to anon, authenticated
+using (bucket_id = 'wrapped-music');
+
+drop policy if exists "Admins can upload wrapped music" on storage.objects;
+create policy "Admins can upload wrapped music"
+on storage.objects for insert to authenticated
+with check (bucket_id = 'wrapped-music' and public.is_fit_wrapped_admin());
