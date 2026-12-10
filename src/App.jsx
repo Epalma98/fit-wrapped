@@ -128,11 +128,26 @@ function EditorModal({employee,onClose,onSave,busy}) {
   const [tab,setTab] = useState('profile');
   const [activeSlide,setActiveSlide] = useState(0);
   const [uploadingMusic,setUploadingMusic] = useState(false);
+  const slideTabsRef = useRef(null);
+  const scrollSlideTabs = direction => slideTabsRef.current?.scrollBy({left: direction * 220, behavior: 'smooth'});
   const set = (key,value) => setForm(f=>({...f,[key]:value}));
   const setCat = (key,field,value) => setForm(f=>({...f,[key]:{...(f[key]||{}),[field]:value}}));
   const moveSlide = (i,delta) => {setForm(f=>{const a=[...f.slides],j=i+delta;if(j<0||j>=a.length)return f;[a[i],a[j]]=[a[j],a[i]];return {...f,slides:a};});setActiveSlide(i+delta);};
   const updateSlide = (i,patch) => setForm(f=>({...f,slides:f.slides.map((x,n)=>n===i?{...x,...patch}:x)}));
   const addSlide = () => { const id=`custom-${Date.now()}`; setForm(f=>({...f,slides:[...f.slides,{id,type:'custom',title:'New slide',eyebrow:'A YEAR IN REVIEW',value:'',label:'',body:'',visible:true}]})); setActiveSlide(form.slides.length); };
+  const uploadedMusicName = form.musicUrl ? (() => { try { const raw = decodeURIComponent(new URL(form.musicUrl).pathname.split('/').pop() || ''); return raw.replace(/^[0-9a-f-]{20,}-/i, '') || raw || 'Uploaded audio'; } catch { return 'Uploaded audio'; } })() : '';
+  async function removeMusic() {
+    const currentUrl = form.musicUrl;
+    setForm(f=>({...f,musicUrl:''}));
+    if (hasSupabase && currentUrl) {
+      try {
+        const url = new URL(currentUrl);
+        const marker = '/wrapped-music/';
+        const index = url.pathname.indexOf(marker);
+        if (index >= 0) { const path = decodeURIComponent(url.pathname.slice(index + marker.length)); const {error} = await supabase.storage.from('wrapped-music').remove([path]); if (error) console.warn('Could not remove stored audio:', error.message); }
+      } catch (e) { console.warn('Could not remove stored audio:', e); }
+    }
+  }
   async function uploadMusic(file) {
     if(!file) return;
     if(!hasSupabase){setForm(f=>({...f,musicDataUrl:''})); alert('Music upload requires Supabase Storage. Connect Supabase first.');return;}
@@ -159,9 +174,13 @@ function EditorModal({employee,onClose,onSave,busy}) {
         {form.role!=='Personal Trainer' && tab==='standout' && <div className="form-grid"><label className="span-2">Headline<input value={form.standout.headline} onChange={e=>setForm(f=>({...f,standout:{...f.standout,headline:e.target.value}}))} placeholder="A moment worth remembering"/></label><label className="span-2">Recognition story<textarea rows="6" value={form.standout.story} onChange={e=>setForm(f=>({...f,standout:{...f.standout,story:e.target.value}}))} placeholder="What did they do this year that deserves recognition?"/></label></div>}
         {tab==='slides' && <div className="slides-editor">
           <div className="slides-intro"><div><h3>Customize the story</h3><p>Use the slide tabs like browser tabs. Select a slide, then move it left or right.</p></div></div>
-          <div className="slide-tab-row">
-            {form.slides.map((slide,i)=><button type="button" onClick={()=>setActiveSlide(i)} className={`slide-tab ${activeSlide===i?'active':''}`} key={slide.id}>{slide.title||`Slide ${i+1}`}{slide.visible===false?' · hidden':''}</button>)}
-            <button type="button" className="slide-add-tab" onClick={addSlide} title="Add slide"><Plus size={18}/></button>
+          <div className="slide-tab-controls">
+            <button type="button" className="slide-scroll-btn" onClick={()=>scrollSlideTabs(-1)} aria-label="Scroll slide tabs left"><ArrowLeft size={16}/></button>
+            <div className="slide-tab-row" ref={slideTabsRef}>
+              {form.slides.map((slide,i)=><button type="button" onClick={()=>{setActiveSlide(i);}} className={`slide-tab ${activeSlide===i?'active':''}`} key={slide.id}>{slide.title||`Slide ${i+1}`}{slide.visible===false?' · hidden':''}</button>)}
+              <button type="button" className="slide-add-tab" onClick={addSlide} title="Add slide"><Plus size={18}/></button>
+            </div>
+            <button type="button" className="slide-scroll-btn" onClick={()=>scrollSlideTabs(1)} aria-label="Scroll slide tabs right"><ArrowRight size={16}/></button>
           </div>
           {form.slides[activeSlide] && <section className="slide-edit-card">
             {(()=>{const slide=form.slides[activeSlide];const i=activeSlide;return <>
@@ -172,7 +191,7 @@ function EditorModal({employee,onClose,onSave,busy}) {
               </div>
             </>;})()}
           </section>}
-          <section className="slide-edit-card music-upload-card"><div><h3>Wrapped music</h3><p>Upload an audio file that plays when this Wrapped is opened.</p></div><label className="btn subtle music-upload-label"><Music size={15}/>{uploadingMusic?'Uploading…':'Upload music'}<input type="file" accept="audio/*" hidden onChange={e=>uploadMusic(e.target.files?.[0])}/></label>{form.musicUrl&&<p className="slide-source-note">Music file attached. It will play when the viewer turns music on.</p>}</section>
+          <section className="slide-edit-card music-upload-card"><div className="music-file-info"><h3>Wrapped music</h3><p>Upload an audio file that plays when this Wrapped is opened.</p>{form.musicUrl && <p className="music-file-name"><Music size={14}/> {uploadedMusicName}</p>}</div><div className="music-file-actions"><label className="btn subtle music-upload-label"><Music size={15}/>{uploadingMusic?'Uploading…':form.musicUrl?'Replace music':'Upload music'}<input type="file" accept="audio/*" hidden onChange={e=>uploadMusic(e.target.files?.[0])}/></label>{form.musicUrl && <button type="button" className="btn subtle danger-text" onClick={removeMusic}><X size={15}/> Remove music</button>}</div></section>
         </div>}
       </div>
       <footer className="modal-foot"><span className="save-hint">{busy?'Saving…':'Changes save to your employee library.'}</span><div><button className="btn subtle" onClick={()=>submit('draft')} disabled={busy}>Save draft</button><button className="btn primary" onClick={()=>submit('published')} disabled={busy || !form.name.trim()}>Publish Wrapped <ArrowRight size={15}/></button></div></footer>
