@@ -5,7 +5,7 @@ import { defaultSlides, emptyEmployee } from './data';
 import { deleteEmployee, getPublishedEmployee, listEmployees, saveEmployee } from './store';
 import { hasSupabase, supabase } from './supabase';
 
-const amount = value => Number(String(value ?? '').replace(/[^0-9.-]/g,'')) || 0;
+const amount = value => Number(String(value ?? '').replace(/[^0-9.-]/g, '')) || 0;
 const money = n => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(amount(n));
 const accountManagerSlides = defaultSlides;
 const trainerPlaceholderSlides = () => [
@@ -167,7 +167,7 @@ export default function App() {
   if (hasSupabase && !session) return authCard();
   // if (hasSupabase && session && !adminCheck) return <div className="auth-shell"><div className="auth-card"><div className="brand-mark">F</div><p className="eyebrow">FIT LITTLE ITALY</p><h1>Checking access</h1><p className="muted">Verifying your manager account…</p></div></div>;
   // if (hasSupabase && session && !isAdmin) return <div className="auth-shell"><div className="auth-card"><div className="brand-mark">F</div><p className="eyebrow">FIT LITTLE ITALY</p><h1>Access not enabled</h1><p className="muted">Your account is signed in, but it has not been added to the Fit Wrapped manager list. Ask an existing administrator to add your user ID to public.admin_users.</p><p className="auth-user-id">User ID: {session.user.id}</p><button className="btn primary full" onClick={signOut}>Sign out</button></div></div>;
-
+// Authentication page. Didn't need. redundant. Invited people would sign in then get access denied
   return <div className="admin-shell">
     <aside className="sidebar">
       <div className="brand-lockup"><div className="brand-mark">F</div><div><b>FIT WRAPPED</b><small>2026</small></div></div>
@@ -249,7 +249,7 @@ function EditorModal({employee,onClose,onSave,busy}) {
       <div className="editor-body">
         {tab==='profile' && <div className="form-grid"><label className="span-2">Employee name<input value={form.name} onChange={e=>set('name',e.target.value)} placeholder="Employee name" required/></label><label>Position<select value={form.role} onChange={e=>{const trainer=e.target.value==='Personal Trainer';setForm(f=>({...f,role:e.target.value,wrappedType:trainer?'personal_training':'account_manager',slides:trainer?trainerPlaceholderSlides():accountManagerSlides()}));setActiveSlide(0);setTab('profile');}}><option>Account Manager</option><option>Personal Trainer</option></select></label><label>Year<input value="2026" disabled/></label><label>Location<select value={form.location||'Fit Little Italy'} onChange={e=>set('location',e.target.value)}><option>Fit Little Italy</option><option>Fit East Village</option><option>Fit Mission Beach</option></select></label><div className="span-2 info-panel">Each published profile gets its own shareable employee link.</div></div>}
         {form.role!=='Personal Trainer' && ['membership','pt','referrals'].includes(tab) && <div className="form-grid"><div className="span-2 category-intro"><div><h3>{tab==='membership'?'Membership sales':tab==='pt'?'Personal training sales':'Referrals'}</h3><p>Enter the headline result and any supporting details.</p></div></div><label>{tab==='membership'?'Membership sales ($)':tab==='pt'?'Total PT sales ($)':'Total referrals'}<input type="text" inputMode="decimal" value={form[tab].total} onChange={e=>setCat(tab,'total',e.target.value)} placeholder="e.g. $12,500"/></label><label>Company-wide ranking<input value={form[tab].percentile} onChange={e=>setCat(tab,'percentile',e.target.value)} placeholder="e.g. Top 8%"/></label><label className="span-2">Supporting details <span className="hint">One per line</span><textarea rows="5" value={(form[tab].details||[]).join('\n')} onChange={e=>setCat(tab,'details',e.target.value.split('\n'))} placeholder="Add a supporting stat or highlight"/></label></div>}
-        {form.role!=='Personal Trainer' && tab==='bookingRate' && <div className="form-grid"><div className="span-2 category-intro"><div><h3>Total booking rate</h3><p>This is a count, not a percentage: how many members they signed up were booked with a trainer.</p></div></div><label className="span-2">Members booked with a trainer<input type="text" inputMode="numeric" value={form.bookingRate?.total ?? 0} onChange={e=>setCat('bookingRate','total',e.target.value)}/></label><label className="span-2">Supporting details<textarea rows="4" value={(form.bookingRate?.details||[]).join('\n')} onChange={e=>setCat('bookingRate','details',e.target.value.split('\n'))} placeholder="Optional context"/></label></div>}
+        {form.role!=='Personal Trainer' && tab==='bookingRate' && <div className="form-grid"><div className="span-2 category-intro"><div><h3>Total booking rate</h3><p>This is a count, not a percentage: how many members they signed up were booked with a trainer.</p></div></div><label className="span-2">Annual booking average<input type="text" inputMode="numeric" value={form.bookingRate?.total ?? 0} onChange={e=>setCat('bookingRate','total',e.target.value)}/></label><label className="span-2">Supporting details<textarea rows="4" value={(form.bookingRate?.details||[]).join('\n')} onChange={e=>setCat('bookingRate','details',e.target.value.split('\n'))} placeholder="Optional context"/></label></div>}
         {form.role!=='Personal Trainer' && tab==='standout' && <div className="form-grid"><label className="span-2">Headline<input value={form.standout.headline} onChange={e=>setForm(f=>({...f,standout:{...f.standout,headline:e.target.value}}))} placeholder="A moment worth remembering"/></label><label className="span-2">Recognition story<textarea rows="6" value={form.standout.story} onChange={e=>setForm(f=>({...f,standout:{...f.standout,story:e.target.value}}))} placeholder="What did they do this year that deserves recognition?"/></label></div>}
         {tab==='slides' && <div className="slides-editor">
           <div className="slides-intro"><div><h3>Customize the story</h3><p>Use the slide tabs like browser tabs. Select a slide, then move it left or right.</p></div></div>
@@ -299,7 +299,7 @@ function AnimatedCurrency({value}) {
 }
 
 function AnimatedNumber({value}) {
-  const target = amount(value);
+  const target = Number(String(value ?? '').replace(/[^0-9.-]/g, '')) || 0;
   const [current,setCurrent] = useState(0);
 
   useEffect(() => {
@@ -342,7 +342,33 @@ function WrappedPlayer({employee}) {
     if(slide.type==='intro') return {...slide,type:'intro',eyebrow:'FIT WRAPPED · 2026',sub:'A year of showing up and making an impact.'};
     if(slide.type==='final') return {...slide,type:'final',eyebrow:'FIT LITTLE ITALY',sub:'Thank you for everything you brought to the team.'};
     if(slide.type==='standout') return {...slide,type:'standout',eyebrow:'A MOMENT WORTH REMEMBERING',title:employee.standout?.headline||slide.title,body:employee.standout?.story||'Your work made a difference this year.'};
-    if(slide.type==='metric') { const data=employee[slide.source]||{}; const isMoney=slide.source==='pt'||slide.source==='membership'; return {...slide,type:'metric',value:isMoney?money(data.total):num(data.total),rawValue:isMoney?amount(data.total):null,label:slide.source==='bookingRate'?'members booked with a trainer':slide.source==='pt'?'in personal training sales':slide.source==='membership'?'membership sales':'referrals',rank:data.percentile,details:data.details||[]}; }
+    if (slide.type === 'metric') {
+  const data = employee[slide.source] || {};
+  const isMoney = slide.source === 'pt' || slide.source === 'membership';
+  const isBooking = slide.source === 'bookingRate';
+
+  const rawValue = Number(
+    String(isBooking ? employee.bookingRate?.total : data.total ?? '')
+      .replace(/[^0-9.-]/g, '')
+  ) || 0;
+
+  return {
+    ...slide,
+    type: 'metric',
+    value: isMoney ? money(rawValue) : isBooking ? `${rawValue}%` : num(rawValue),
+    rawValue,
+    label: isBooking
+      ? 'of members booked with a trainer'
+      : slide.source === 'pt'
+        ? 'in personal training sales'
+        : slide.source === 'membership'
+          ? 'membership sales'
+          : 'referrals',
+    rank: data.percentile,
+    details: data.details || []
+  };
+
+}
     return slide;
   });
   const safeSlides=slides.length?slides:[{type:'final',title:'Thank you',sub:'Your year made a difference.'}];
@@ -356,9 +382,16 @@ function WrappedPlayer({employee}) {
     <AnimatePresence mode="wait"><motion.div key={index} className={`slide-content ${slide.type}`} initial={{opacity:0,y:18}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-12}} transition={{duration:.35}}>
       <span className="slide-eyebrow">{slide.eyebrow||'FIT WRAPPED · 2026'}</span>
       {slide.type==='intro' && <><h1>{employee.name.split(' ')[0]}<br/>{slide.title?.toUpperCase()||'THIS WAS YOUR YEAR.'}</h1><p className="slide-sub">{slide.sub}</p></>}
-      {slide.type==='metric' && <><h1>{slide.title}</h1><div className="big-number">{slide.source==='membership' || slide.source==='pt'
-  ? <AnimatedCurrency value={slide.rawValue} />
-  : <AnimatedNumber value={slide.source==='bookingRate' ? employee.bookingRate?.total : employee[slide.source]?.total} />}</div><p className="stat-unit">{slide.label}</p>{slide.rank&&<div className="percentile-card"><span>COMPANY-WIDE RANKING</span><strong>{slide.rank}</strong></div>}<div className="detail-list">{slide.details.map((d,i)=><p key={i}>{d}</p>)}</div></>}
+      {slide.type==='metric' && <><h1>{slide.title}</h1><div className="big-number">
+  {slide.source === 'membership' || slide.source === 'pt' ? (
+    <AnimatedCurrency value={slide.rawValue} />
+  ) : slide.source === 'bookingRate' ? (
+    employee.bookingRate?.total
+  ) : (
+    <AnimatedNumber value={slide.rawValue} />
+  )}
+</div>
+  <p className="stat-unit">{slide.label}</p>{slide.rank&&<div className="percentile-card"><span>COMPANY-WIDE RANKING</span><strong>{slide.rank}</strong></div>}<div className="detail-list">{slide.details.map((d,i)=><p key={i}>{d}</p>)}</div></>}
       {slide.type==='standout' && <><h1>{slide.title}</h1><p className="standout-story">{slide.body}</p></>}
       {slide.type==='custom' && <><h1>{slide.title}</h1>{slide.value&&<div className="big-number">{slide.value}</div>}{slide.label&&<p className="stat-unit">{slide.label}</p>}{slide.body&&<p className="standout-story">{slide.body}</p>}</>}
       {slide.type==='final' && <><h1>{slide.title?.toUpperCase()||'THANK YOU.'}</h1><p className="slide-sub">{slide.sub}</p><div className="final-signoff">FIT LITTLE ITALY</div></>}
