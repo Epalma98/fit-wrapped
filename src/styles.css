@@ -169,3 +169,20 @@ select {
 @media(max-width:760px) {
   .form-grid select { font-size:16px; min-height:44px; }
 }
+
+
+/* Fit Wrapped manager authentication */
+.auth-card .eyebrow{font-size:9px;letter-spacing:1.5px;color:#8e8783;font-weight:700}
+.auth-card .stack label{display:flex;flex-direction:column;gap:7px;font-size:10px;color:#5e5955;font-weight:600}
+.auth-card .stack input{width:100%;border:1px solid var(--line);background:#fffdfa;color:var(--ink);border-radius:5px;padding:12px;font:400 13px Manrope, sans-serif;outline:none;min-height:42px}
+.auth-card .stack input:focus{border-color:#8e8783;box-shadow:0 0 0 2px rgba(142,135,131,.12)}
+.auth-card .auth-text-button{border:0;background:transparent;color:#6d6762;text-decoration:underline;text-underline-offset:3px;font:500 11px Manrope;cursor:pointer;padding:5px;justify-self:center}
+.auth-card .auth-text-button:hover{color:var(--ink)}
+.auth-success{font-size:11px;line-height:1.5;color:#536b58;background:#eef2ec;border:1px solid #dce5d9;border-radius:5px;padding:10px}
+.auth-user-id{font:10px ui-monospace,monospace;color:#8e8783;overflow-wrap:anywhere;background:#f1ede7;border-radius:5px;padding:10px}
+.auth-card .btn.full{min-height:42px}
+@media(max-width:520px){
+  .auth-card{padding:27px 22px;width:min(420px,calc(100% - 28px))}
+  .auth-card h1{font-size:26px}
+  .auth-card .muted{font-size:12px;line-height:1.5}
+}

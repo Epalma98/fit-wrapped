@@ -16,6 +16,14 @@ const trainerPlaceholderSlides = () => [
 ];
 const num = n => new Intl.NumberFormat('en-US').format(Number(n)||0);
 const baseUrl = () => window.location.origin + window.location.pathname;
+const initialAuthMode = () => {
+  const queryMode = new URLSearchParams(window.location.search).get('auth');
+  const hash = window.location.hash || '';
+  const hashType = new URLSearchParams(hash.includes('?') ? hash.split('?').pop() : hash.slice(1)).get('type');
+  if (queryMode === 'recovery' || hashType === 'recovery') return 'recovery';
+  if (queryMode === 'invite' || hashType === 'invite' || hashType === 'signup') return 'invite';
+  return 'login';
+};
 
 export default function App() {
   const [route,setRoute] = useState(window.location.hash || '#/admin');
@@ -27,6 +35,12 @@ export default function App() {
   const [authEmail,setAuthEmail] = useState('');
   const [authPassword,setAuthPassword] = useState('');
   const [authError,setAuthError] = useState('');
+  const [authNotice,setAuthNotice] = useState('');
+  const [authMode,setAuthMode] = useState(initialAuthMode);
+  const [newPassword,setNewPassword] = useState('');
+  const [confirmPassword,setConfirmPassword] = useState('');
+  const [isAdmin,setIsAdmin] = useState(false);
+  const [adminCheck,setAdminCheck] = useState(false);
   const [publicEmployee,setPublicEmployee] = useState(null);
   const [publicError,setPublicError] = useState('');
   const [showEditor,setShowEditor] = useState(false);
@@ -43,9 +57,26 @@ export default function App() {
   useEffect(() => {
     if (!hasSupabase) return;
     supabase.auth.getSession().then(({data}) => setSession(data.session));
-    const {data:{subscription}} = supabase.auth.onAuthStateChange((_event,s) => setSession(s));
+    const {data:{subscription}} = supabase.auth.onAuthStateChange((event,s) => {
+      setSession(s);
+      if (event === 'PASSWORD_RECOVERY') setAuthMode('recovery');
+      if (event === 'SIGNED_IN' && initialAuthMode() === 'invite') setAuthMode('invite');
+    });
     return () => subscription.unsubscribe();
   },[]);
+  useEffect(() => {
+    let active = true;
+    async function verifyAdmin() {
+      if (!hasSupabase || !session?.user?.id) { setIsAdmin(false); setAdminCheck(true); return; }
+      setAdminCheck(false);
+      const {data,error} = await supabase.from('admin_users').select('user_id').eq('user_id',session.user.id).maybeSingle();
+      if (!active) return;
+      setIsAdmin(!error && Boolean(data));
+      setAdminCheck(true);
+    }
+    verifyAdmin();
+    return () => { active = false; };
+  },[session]);
   const isPublic = route.startsWith('#/wrapped/');
   const slug = isPublic ? decodeURIComponent(route.replace('#/wrapped/','').split('?')[0]) : '';
   useEffect(() => {
@@ -59,11 +90,56 @@ export default function App() {
   }
   useEffect(() => { if (!isPublic) refresh(); },[isPublic,session]);
   async function signIn(e) {
-    e.preventDefault(); setAuthError('');
+    e.preventDefault(); setAuthError(''); setAuthNotice('');
     const {error} = await supabase.auth.signInWithPassword({email:authEmail,password:authPassword});
     if (error) setAuthError(error.message);
   }
-  async function signOut() { await supabase.auth.signOut(); }
+  async function sendPasswordReset(e) {
+    e.preventDefault(); setAuthError(''); setAuthNotice('');
+    const redirectTo = `${baseUrl()}?auth=recovery`;
+    const {error} = await supabase.auth.resetPasswordForEmail(authEmail,{redirectTo});
+    if (error) setAuthError(error.message);
+    else setAuthNotice('Password reset email sent. Check your inbox for the secure link.');
+  }
+  async function saveNewPassword(e) {
+    e.preventDefault(); setAuthError(''); setAuthNotice('');
+    if (newPassword.length < 8) { setAuthError('Use a password with at least 8 characters.'); return; }
+    if (newPassword !== confirmPassword) { setAuthError('The passwords do not match.'); return; }
+    const {error} = await supabase.auth.updateUser({password:newPassword});
+    if (error) setAuthError(error.message);
+    else {
+      setNewPassword(''); setConfirmPassword('');
+      setAuthMode('login');
+      setAuthNotice('Password updated. You can now sign in with your new password.');
+      await supabase.auth.signOut();
+    }
+  }
+  async function signOut() { await supabase.auth.signOut(); setAuthMode('login'); setAuthPassword(''); }
+  function authCard() {
+    const isPasswordSetup = authMode === 'invite' || authMode === 'recovery' || authMode === 'change-password';
+    const title = authMode === 'invite' ? 'Create your password' : authMode === 'recovery' ? 'Reset your password' : authMode === 'forgot' ? 'Forgot password?' : authMode === 'change-password' ? 'Change password' : 'Fit Wrapped';
+    return <div className="auth-shell"><div className="auth-card">
+      <div className="brand-mark">F</div><p className="eyebrow">FIT LITTLE ITALY</p><h1>{title}<span>{isPasswordSetup ? '' : ' 2026'}</span></h1>
+      <p className="muted">{authMode === 'invite' ? 'Set a password to finish activating your manager account.' : authMode === 'recovery' ? 'Choose a new password for your account.' : authMode === 'forgot' ? 'Enter your manager email and we’ll send a secure reset link.' : authMode === 'change-password' ? 'Choose a new password for your account.' : 'Sign in to manage employee stories.'}</p>
+      {authMode === 'forgot' ? <form onSubmit={sendPasswordReset} className="stack">
+        <label>Email<input type="email" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} required/></label>
+        {authError && <p className="error">{authError}</p>}{authNotice && <p className="auth-success">{authNotice}</p>}
+        <button className="btn primary full">Send reset link <ArrowRight size={16}/></button>
+        <button type="button" className="auth-text-button" onClick={()=>{setAuthMode('login');setAuthError('');setAuthNotice('');}}>Back to sign in</button>
+      </form> : isPasswordSetup ? <form onSubmit={saveNewPassword} className="stack">
+        <label>New password<input type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} minLength={8} required/></label>
+        <label>Confirm password<input type="password" autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} minLength={8} required/></label>
+        {authError && <p className="error">{authError}</p>}
+        <button className="btn primary full">Save password <ArrowRight size={16}/></button>
+      </form> : <form onSubmit={signIn} className="stack">
+        <label>Email<input type="email" autoComplete="username" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} required/></label>
+        <label>Password<input type="password" autoComplete="current-password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} required/></label>
+        {authError && <p className="error">{authError}</p>}{authNotice && <p className="auth-success">{authNotice}</p>}
+        <button className="btn primary full">Sign in <ArrowRight size={16}/></button>
+        <button type="button" className="auth-text-button" onClick={()=>{setAuthMode('forgot');setAuthError('');setAuthNotice('');}}>Forgot password?</button>
+      </form>}
+    </div></div>;
+  }
   async function save(item) {
     setBusy(true);
     try {
@@ -87,7 +163,10 @@ export default function App() {
 
   if (isPublic) return publicEmployee ? <WrappedPlayer employee={publicEmployee}/> : <div className="public-loading"><div className="brand-mark">F</div><h2>{publicError || 'Loading your year...'}</h2><p>FIT LITTLE ITALY · FIT WRAPPED 2026</p></div>;
 
-  if (hasSupabase && !session) return <div className="auth-shell"><div className="auth-card"><div className="brand-mark">F</div><p className="eyebrow">FIT LITTLE ITALY</p><h1>Fit Wrapped<span> 2026</span></h1><p className="muted">Sign in to manage employee stories.</p><form onSubmit={signIn} className="stack"><label>Email<input type="email" value={authEmail} onChange={e=>setAuthEmail(e.target.value)} required/></label><label>Password<input type="password" value={authPassword} onChange={e=>setAuthPassword(e.target.value)} required/></label>{authError && <p className="error">{authError}</p>}<button className="btn primary full">Sign in <ArrowRight size={16}/></button></form></div></div>;
+  if (hasSupabase && (authMode === 'invite' || authMode === 'recovery' || authMode === 'forgot' || authMode === 'change-password')) return authCard();
+  if (hasSupabase && !session) return authCard();
+  if (hasSupabase && session && !adminCheck) return <div className="auth-shell"><div className="auth-card"><div className="brand-mark">F</div><p className="eyebrow">FIT LITTLE ITALY</p><h1>Checking access</h1><p className="muted">Verifying your manager account…</p></div></div>;
+  if (hasSupabase && session && !isAdmin) return <div className="auth-shell"><div className="auth-card"><div className="brand-mark">F</div><p className="eyebrow">FIT LITTLE ITALY</p><h1>Access not enabled</h1><p className="muted">Your account is signed in, but it has not been added to the Fit Wrapped manager list. Ask an existing administrator to add your user ID to public.admin_users.</p><p className="auth-user-id">User ID: {session.user.id}</p><button className="btn primary full" onClick={signOut}>Sign out</button></div></div>;
 
   return <div className="admin-shell">
     <aside className="sidebar">
@@ -95,7 +174,7 @@ export default function App() {
       <div className="side-label">WORKSPACE</div>
       <button className={`side-link ${activeTab==='overview'?'active':''}`} onClick={()=>setActiveTab('overview')}><BarChart3 size={17}/> Overview</button>
       <button className={`side-link ${activeTab==='employees'?'active':''}`} onClick={()=>setActiveTab('employees')}><Users size={17}/> Employees</button>
-      <div className="sidebar-bottom"><select className="location-switcher" aria-label="Choose location" value={activeLocation} onChange={e=>setActiveLocation(e.target.value)}>{locations.map(x=><option key={x}>{x}</option>)}</select>{hasSupabase && <button className="side-link logout" onClick={signOut}><LogOut size={16}/> Sign out</button>}</div>
+      <div className="sidebar-bottom"><select className="location-switcher" aria-label="Choose location" value={activeLocation} onChange={e=>setActiveLocation(e.target.value)}>{locations.map(x=><option key={x}>{x}</option>)}</select>{hasSupabase && <><button className="side-link logout" onClick={()=>{setAuthMode('change-password');setAuthError('');}}><Settings2 size={16}/> Change password</button><button className="side-link logout" onClick={signOut}><LogOut size={16}/> Sign out</button></>}</div>
     </aside>
     <main className="main">
       <header className="topbar"><div><span className="eyebrow">EMPLOYEE RECOGNITION</span><h1>{activeTab==='overview'?'Your team,':'Employee'} <em>{activeTab==='overview'?'recapped.':'library.'}</em></h1></div><button className="btn primary" onClick={()=>openEditor(null,activeLocation)}><Plus size={17}/>Create Wrapped</button></header>
@@ -119,7 +198,7 @@ export default function App() {
         <button className="new-card" onClick={()=>openEditor(null,activeLocation)}><div className="new-icon"><Plus size={24}/></div><b>Create an employee Wrapped</b><span>Start with a blank profile and add their 2026 highlights.</span></button>
       </section></>}
     </main>
-    <AnimatePresence>{showEditor && <EditorModal employee={editing} onClose={()=>setShowEditor(false)} onSave={async item=>{const saved=await save(item);setEditing(saved);}} busy={busy}/>}</AnimatePresence>
+    <AnimatePresence>{showEditor && <EditorModal employee={editing} onClose={()=>setShowEditor(false)} onSave={async item=>{const saved=await save(item);setEditing(saved);return saved;}} busy={busy}/>}</AnimatePresence>
   </div>;
 }
 
@@ -162,7 +241,7 @@ function EditorModal({employee,onClose,onSave,busy}) {
     finally{setUploadingMusic(false);}
   }
   const removeSlide = i => setForm(f=>({...f,slides:f.slides.filter((_,n)=>n!==i)}));
-  async function submit(status) { await onSave({...form,status,year:2026}); if(status==='published')onClose(); }
+  async function submit(status) { const saved = await onSave({...form,status,year:2026}); setForm(current=>({...current,...saved,status,year:2026})); if(status==='published')onClose(); }
   return <motion.div className="modal-backdrop" initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} onMouseDown={e=>{if(e.target===e.currentTarget)onClose();}}>
     <motion.div className="editor-modal" initial={{y:20,opacity:0}} animate={{y:0,opacity:1}} exit={{y:15,opacity:0}}>
       <header className="modal-head"><div><span className="eyebrow">2026 EMPLOYEE PROFILE</span><h2>{form.id?'Edit Wrapped':'Create Wrapped'}</h2></div><button className="icon-btn" onClick={onClose}><X/></button></header>
@@ -199,6 +278,26 @@ function EditorModal({employee,onClose,onSave,busy}) {
   </motion.div>;
 }
 
+function AnimatedCurrency({value}) {
+  const target = amount(value);
+  const [current,setCurrent] = useState(0);
+  useEffect(() => {
+    let frame;
+    const start = performance.now();
+    const duration = 1500;
+    const tick = now => {
+      const progress = Math.min(1,(now-start)/duration);
+      const eased = 1 - Math.pow(1-progress,3);
+      setCurrent(Math.round(target*eased));
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+    setCurrent(0);
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  },[target]);
+  return <>{money(current)}</>;
+}
+
 function WrappedPlayer({employee}) {
   const [index,setIndex] = useState(0);
   const audioRef = useRef(null);
@@ -216,7 +315,7 @@ function WrappedPlayer({employee}) {
     if(slide.type==='intro') return {...slide,type:'intro',eyebrow:'FIT WRAPPED · 2026',sub:'A year of showing up and making an impact.'};
     if(slide.type==='final') return {...slide,type:'final',eyebrow:'FIT LITTLE ITALY',sub:'Thank you for everything you brought to the team.'};
     if(slide.type==='standout') return {...slide,type:'standout',eyebrow:'A MOMENT WORTH REMEMBERING',title:employee.standout?.headline||slide.title,body:employee.standout?.story||'Your work made a difference this year.'};
-    if(slide.type==='metric') { const data=employee[slide.source]||{}; const isMoney=slide.source==='pt'||slide.source==='membership'; return {...slide,type:'metric',value:isMoney?money(data.total):num(data.total),label:slide.source==='bookingRate'?'members booked with a trainer':slide.source==='pt'?'in personal training sales':slide.source==='membership'?'membership sales':'referrals',rank:data.percentile,details:data.details||[]}; }
+    if(slide.type==='metric') { const data=employee[slide.source]||{}; const isMoney=slide.source==='pt'||slide.source==='membership'; return {...slide,type:'metric',value:isMoney?money(data.total):num(data.total),rawValue:isMoney?amount(data.total):null,label:slide.source==='bookingRate'?'members booked with a trainer':slide.source==='pt'?'in personal training sales':slide.source==='membership'?'membership sales':'referrals',rank:data.percentile,details:data.details||[]}; }
     return slide;
   });
   const safeSlides=slides.length?slides:[{type:'final',title:'Thank you',sub:'Your year made a difference.'}];
@@ -230,7 +329,7 @@ function WrappedPlayer({employee}) {
     <AnimatePresence mode="wait"><motion.div key={index} className={`slide-content ${slide.type}`} initial={{opacity:0,y:18}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-12}} transition={{duration:.35}}>
       <span className="slide-eyebrow">{slide.eyebrow||'FIT WRAPPED · 2026'}</span>
       {slide.type==='intro' && <><h1>{employee.name.split(' ')[0]}<br/>{slide.title?.toUpperCase()||'THIS WAS YOUR YEAR.'}</h1><p className="slide-sub">{slide.sub}</p></>}
-      {slide.type==='metric' && <><h1>{slide.title}</h1><div className="big-number">{slide.value}</div><p className="stat-unit">{slide.label}</p>{slide.rank&&<div className="percentile-card"><span>COMPANY-WIDE RANKING</span><strong>{slide.rank}</strong></div>}<div className="detail-list">{slide.details.map((d,i)=><p key={i}>{d}</p>)}</div></>}
+      {slide.type==='metric' && <><h1>{slide.title}</h1><div className="big-number">{slide.source==='membership' || slide.source==='pt' ? <AnimatedCurrency value={slide.rawValue} /> : slide.value}</div><p className="stat-unit">{slide.label}</p>{slide.rank&&<div className="percentile-card"><span>COMPANY-WIDE RANKING</span><strong>{slide.rank}</strong></div>}<div className="detail-list">{slide.details.map((d,i)=><p key={i}>{d}</p>)}</div></>}
       {slide.type==='standout' && <><h1>{slide.title}</h1><p className="standout-story">{slide.body}</p></>}
       {slide.type==='custom' && <><h1>{slide.title}</h1>{slide.value&&<div className="big-number">{slide.value}</div>}{slide.label&&<p className="stat-unit">{slide.label}</p>}{slide.body&&<p className="standout-story">{slide.body}</p>}</>}
       {slide.type==='final' && <><h1>{slide.title?.toUpperCase()||'THANK YOU.'}</h1><p className="slide-sub">{slide.sub}</p><div className="final-signoff">FIT LITTLE ITALY</div></>}
