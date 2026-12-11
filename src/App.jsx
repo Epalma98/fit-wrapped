@@ -298,6 +298,33 @@ function AnimatedCurrency({value}) {
   return <>{money(current)}</>;
 }
 
+function AnimatedNumber({value}) {
+  const target = amount(value);
+  const [current,setCurrent] = useState(0);
+
+  useEffect(() => {
+    let frame;
+    const start = performance.now();
+    const duration = 1500;
+
+    const tick = now => {
+      const progress = Math.min(1,(now-start)/duration);
+      const eased = 1 - Math.pow(1-progress,3);
+
+      setCurrent(Math.round(target*eased));
+
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+
+    setCurrent(0);
+    frame = requestAnimationFrame(tick);
+
+    return () => cancelAnimationFrame(frame);
+  },[target]);
+
+  return <>{num(current)}</>;
+}
+
 function WrappedPlayer({employee}) {
   const [index,setIndex] = useState(0);
   const audioRef = useRef(null);
@@ -329,7 +356,9 @@ function WrappedPlayer({employee}) {
     <AnimatePresence mode="wait"><motion.div key={index} className={`slide-content ${slide.type}`} initial={{opacity:0,y:18}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-12}} transition={{duration:.35}}>
       <span className="slide-eyebrow">{slide.eyebrow||'FIT WRAPPED · 2026'}</span>
       {slide.type==='intro' && <><h1>{employee.name.split(' ')[0]}<br/>{slide.title?.toUpperCase()||'THIS WAS YOUR YEAR.'}</h1><p className="slide-sub">{slide.sub}</p></>}
-      {slide.type==='metric' && <><h1>{slide.title}</h1><div className="big-number">{slide.source==='membership' || slide.source==='pt' ? <AnimatedCurrency value={slide.rawValue} /> : slide.value}</div><p className="stat-unit">{slide.label}</p>{slide.rank&&<div className="percentile-card"><span>COMPANY-WIDE RANKING</span><strong>{slide.rank}</strong></div>}<div className="detail-list">{slide.details.map((d,i)=><p key={i}>{d}</p>)}</div></>}
+      {slide.type==='metric' && <><h1>{slide.title}</h1><div className="big-number">{slide.source==='membership' || slide.source==='pt'
+  ? <AnimatedCurrency value={slide.rawValue} />
+  : <AnimatedNumber value={slide.source==='bookingRate' ? employee.bookingRate?.total : employee[slide.source]?.total} />}</div><p className="stat-unit">{slide.label}</p>{slide.rank&&<div className="percentile-card"><span>COMPANY-WIDE RANKING</span><strong>{slide.rank}</strong></div>}<div className="detail-list">{slide.details.map((d,i)=><p key={i}>{d}</p>)}</div></>}
       {slide.type==='standout' && <><h1>{slide.title}</h1><p className="standout-story">{slide.body}</p></>}
       {slide.type==='custom' && <><h1>{slide.title}</h1>{slide.value&&<div className="big-number">{slide.value}</div>}{slide.label&&<p className="stat-unit">{slide.label}</p>}{slide.body&&<p className="standout-story">{slide.body}</p>}</>}
       {slide.type==='final' && <><h1>{slide.title?.toUpperCase()||'THANK YOU.'}</h1><p className="slide-sub">{slide.sub}</p><div className="final-signoff">FIT LITTLE ITALY</div></>}
