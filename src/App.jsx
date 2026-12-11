@@ -69,7 +69,7 @@ export default function App() {
     async function verifyAdmin() {
       if (!hasSupabase || !session?.user?.id) { setIsAdmin(false); setAdminCheck(true); return; }
       setAdminCheck(false);
-      const {data,error} = await supabase.from('admin_users').select('user_id').eq('user_id',session.user.id).maybeSingle();
+      // const {data,error} = await supabase.from('admin_users').select('user_id').eq('user_id',session.user.id).maybeSingle();
       if (!active) return;
       setIsAdmin(!error && Boolean(data));
       setAdminCheck(true);
@@ -165,8 +165,8 @@ export default function App() {
 
   if (hasSupabase && (authMode === 'invite' || authMode === 'recovery' || authMode === 'forgot' || authMode === 'change-password')) return authCard();
   if (hasSupabase && !session) return authCard();
-  if (hasSupabase && session && !adminCheck) return <div className="auth-shell"><div className="auth-card"><div className="brand-mark">F</div><p className="eyebrow">FIT LITTLE ITALY</p><h1>Checking access</h1><p className="muted">Verifying your manager account…</p></div></div>;
-  if (hasSupabase && session && !isAdmin) return <div className="auth-shell"><div className="auth-card"><div className="brand-mark">F</div><p className="eyebrow">FIT LITTLE ITALY</p><h1>Access not enabled</h1><p className="muted">Your account is signed in, but it has not been added to the Fit Wrapped manager list. Ask an existing administrator to add your user ID to public.admin_users.</p><p className="auth-user-id">User ID: {session.user.id}</p><button className="btn primary full" onClick={signOut}>Sign out</button></div></div>;
+  // if (hasSupabase && session && !adminCheck) return <div className="auth-shell"><div className="auth-card"><div className="brand-mark">F</div><p className="eyebrow">FIT LITTLE ITALY</p><h1>Checking access</h1><p className="muted">Verifying your manager account…</p></div></div>;
+  // if (hasSupabase && session && !isAdmin) return <div className="auth-shell"><div className="auth-card"><div className="brand-mark">F</div><p className="eyebrow">FIT LITTLE ITALY</p><h1>Access not enabled</h1><p className="muted">Your account is signed in, but it has not been added to the Fit Wrapped manager list. Ask an existing administrator to add your user ID to public.admin_users.</p><p className="auth-user-id">User ID: {session.user.id}</p><button className="btn primary full" onClick={signOut}>Sign out</button></div></div>;
 
   return <div className="admin-shell">
     <aside className="sidebar">
