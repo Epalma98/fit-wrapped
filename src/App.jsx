@@ -266,7 +266,7 @@ function EditorModal({employee,onClose,onSave,busy}) {
               <div className="slide-edit-top"><div className="slide-reorder"><button type="button" className="icon-btn" onClick={()=>moveSlide(i,-1)} disabled={i===0} aria-label="Move slide left"><ArrowLeft size={15}/></button><button type="button" className="icon-btn" onClick={()=>moveSlide(i,1)} disabled={i===form.slides.length-1} aria-label="Move slide right"><ArrowRight size={15}/></button></div><label className="check-label"><input type="checkbox" checked={slide.visible!==false} onChange={e=>updateSlide(i,{visible:e.target.checked})}/> Show slide</label><button className="icon-btn danger" onClick={()=>{removeSlide(i);setActiveSlide(Math.max(0,i-1));}} title="Remove slide"><X size={15}/></button></div>
               <div className="form-grid"><label className="span-2">Slide title<input value={slide.title||''} onChange={e=>updateSlide(i,{title:e.target.value})}/></label>
               {slide.type==='custom' && <><label className="span-2">Small heading<input value={slide.eyebrow||''} onChange={e=>updateSlide(i,{eyebrow:e.target.value})} placeholder="Optional overline"/></label><label>Main number or highlight<input value={slide.value||''} onChange={e=>updateSlide(i,{value:e.target.value})} placeholder="e.g. $12,500 or Team MVP"/></label><label>Supporting label<input value={slide.label||''} onChange={e=>updateSlide(i,{label:e.target.value})} placeholder="What the number represents"/></label><label className="span-2">Body text<textarea rows="4" value={slide.body||''} onChange={e=>updateSlide(i,{body:e.target.value})} placeholder="Optional supporting copy"/></label></>}
-              {slide.type==='metric' && <div className="span-2 slide-source-note">Displays {slide.source==='bookingRate'?'trainer booking count':slide.source==='pt'?'PT sales':slide.source==='membership'?'membership sales':'referral'} data from this profile. Edit the corresponding tab to change the value.</div>}
+              {slide.type==='metric' && <div className="span-2 slide-source-note">Displays {slide.source==='bookingRate'?'trainer booking count':slide.source==='pt'?'PT sales':slide.source==='membership'?'membership EFT':'referral'} data from this profile. Edit the corresponding tab to change the value.</div>}
               </div>
             </>;})()}
           </section>}
@@ -362,7 +362,7 @@ function WrappedPlayer({employee}) {
       : slide.source === 'pt'
         ? 'in personal training sales'
         : slide.source === 'membership'
-          ? 'membership sales'
+          ? 'membership EFT'
           : 'referrals',
     rank: data.percentile,
     details: data.details || []
